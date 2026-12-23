@@ -14,9 +14,12 @@
 - **`CONFIG_CFS_BANDWIDTH` stays off.** Kconfig requires
   `!SCHED_WALT`; disabling Qualcomm WALT is not an acceptable trade.
   CPU pinning via cpusets is the supported alternative.
-- **KernelSU-Next not adopted.** Evaluated (legacy built-in integration
-  is the 5.4 path); APatch remains the root solution for this project.
-  The two are alternatives and must not be combined in one image.
+- **KernelSU-Next evaluated; APatch remains the default root solution.**
+  A separate experimental variant (`ksu-sweet-spot` profile, legacy
+  built-in integration) is maintained in this repository for evaluation;
+  the two root paths must not be combined in one image. Stock-module
+  compatibility of the KernelSU variant must be measured before any
+  device use, exactly like every other profile change.
 - **`CONFIG_MODVERSIONS` is never disabled** and CRC checks are never
   bypassed to force-load modules.
 - **Upstream is the archive.** We do not mirror LineageOS history; pins in

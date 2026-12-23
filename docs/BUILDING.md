@@ -40,7 +40,20 @@ KERNEL_SRC=/src/kernel OUT=/src/out PROFILE=sweet-spot ./scripts/configure.sh
 ```
 
 Profiles: `core` (6 options), `extended`, `sweet-spot` (default, recommended),
-`final` (experimental; breaks stock-module compatibility — see ABI doc).
+`final` (experimental; breaks stock-module compatibility — see ABI doc), and
+`ksu-sweet-spot` (sweet spot plus built-in KernelSU-Next, see below).
+For an unattended Codespaces build (clone pinned kernel + KernelSU-Next
+legacy, apply patches, provision toolchain, configure, build), run
+`scripts/codespace-build.sh` inside the devcontainer.
+
+## KernelSU-Next variant (experimental)
+
+`scripts/apply-kernelsu-next.sh` integrates KernelSU-Next built-in
+(`CONFIG_KSU=y`, legacy line for 5.4/GKI-1.0 kernels; requires `deploy` via
+setup-equivalent symlink + Makefile/Kconfig entries, not an LKM). It is an
+alternative root path to APatch — do not combine both in one image, and
+re-run the full CRC audit (`docs/ABI_COMPATIBILITY.md`) before considering
+any device use. SUSFS is explicitly out of scope.
 
 ## 4. Build
 

@@ -1,0 +1,14 @@
+{
+  "name": "FogOS DroidSpaces builder",
+  "build": {
+    "context": "..",
+    "dockerfile": "../Dockerfile"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": []
+    }
+  },
+  "shutdownAction": "stopContainer",
+  "workspaceFolder": "/workspace"
+}
