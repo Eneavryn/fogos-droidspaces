@@ -11,6 +11,15 @@ configuration fragments, build/validation scripts, container definitions, and
 the device-specific evidence behind them. It contains no kernel source tree,
 no toolchain binaries, and no Android images.
 
+**This repository is the canonical FogOS DroidSpaces project.** A separate
+local development workspace (not published) holds upstream checkouts, the
+Clang toolchain, build outputs and stock-module evidence used to produce and
+validate the configurations here; this repository references it only through
+configurable paths (`.env.example`) and never depends on its layout.
+Third-party research snapshots live under `research/` (see
+`research/README.md`); they are reference material, not part of the
+customization layer.
+
 ## Status
 
 | Candidate | Compiled | Stock-module CRC audit | Boot-tested |
@@ -55,6 +64,16 @@ created in bind mounts keep your host UID/GID. See `docs/CONTAINER.md`.
 - [Maintenance](docs/MAINTENANCE.md) — updating for future LineageOS releases
 - [Compatibility summary](reports/compatibility-summary.md) — compact evidence tables
 - [Upstream versions](manifests/upstream-versions.yml) — exact pins
+- [Research snapshots](research/README.md) — upstream DroidSpaces/KernelSU-Next sources as investigated
+
+## Maintenance workflow
+
+Clone this repository → obtain the maintained LineageOS fogos source →
+configure paths (`.env`) → start the Compose builder → provision the pinned
+toolchain → apply patches → merge the Sweet Spot configuration → build →
+extract the new release's stock modules → run the CRC audit → package and
+test. Details: `docs/MAINTENANCE.md`. Improvements land here first; the
+development workspace is only a local build environment.
 
 ## Licensing
 
