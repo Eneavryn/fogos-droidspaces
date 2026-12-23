@@ -41,7 +41,8 @@ fi
 if [ ! -d "$KSU_SRC/.git" ]; then
   step "cloning KernelSU-Next (legacy branch, blobless)"
   git clone --depth 1 --filter=blob:none --sparse -b legacy "$KSU_URL" "$KSU_SRC"
-  git -C "$KSU_SRC" sparse-checkout set kernel
+  # kernel/include/uapi is a symlink to the repo-root uapi/ dir; both are required.
+  git -C "$KSU_SRC" sparse-checkout set kernel uapi
 fi
 
 step "applying FogOS KABI patches"
