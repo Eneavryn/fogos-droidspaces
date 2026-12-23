@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+# Podman-only override: map the builder user to the host caller's UID/GID so files
+# created in bind-mounted source/output directories keep host ownership in rootless Podman.
+# Usage: podman compose -f compose.yaml -f compose.podman.yaml up -d
+# (userns_mode is a Podman extension; keep it out of the portable base file.)
+services:
+  builder:
+    userns_mode: "keep-id:uid=${UID:-1000},gid=${GID:-1000}"

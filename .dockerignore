@@ -1,0 +1,15 @@
+.git
+kernel-src/
+build-out/
+out-*/
+*.img
+*.zip
+*.tar
+*.ko
+preservation/
+validation/
+src-baseline/
+src-modified/
+clang-host/
+__pycache__/
+.env

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+# FogOS DroidSpaces builder service (portable Compose Specification subset).
+# Works with Docker Compose and Podman Compose. Podman users: add the override:
+#   podman compose -f compose.yaml -f compose.podman.yaml up -d
+# (see compose.podman.yaml — keep-id makes container uid == host uid for bind mounts).
+services:
+  builder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        UID: "${UID:-1000}"
+        GID: "${GID:-1000}"
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+    command: sleep infinity
+    environment:
+      KERNEL_SRC: /src/kernel
+      OUT: /src/out
+      CLANG_HOME: /opt/clang-r596125
+    volumes:
+      - ./:/workspace
+      - ${KERNEL_SRC:-./kernel-src}:/src/kernel
+      - ${BUILD_OUT:-./build-out}:/src/out
+      - clang-cache:/opt/clang-r596125
+
+volumes:
+  clang-cache:

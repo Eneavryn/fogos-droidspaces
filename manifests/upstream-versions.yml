@@ -1,0 +1,27 @@
+# Upstream pins for the validated FogOS DroidSpaces builds.
+kernel:
+  repository: https://github.com/LineageOS/android_kernel_motorola_sm6375
+  branch: lineage-24.0
+  commit: d38029118fc8af277fd95b6ad0b3c98609fc85e0
+  version: 5.4.302-moto
+device_trees:
+  fogos: https://github.com/LineageOS/android_device_motorola_fogos @ fcd0be731f83e5fb80e42be061d47b0d78f627ae
+  common: https://github.com/LineageOS/android_device_motorola_sm6375-common @ ea3f75db6a3e037ed4286c0890ffb433072e0540
+toolchain:
+  repository: https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
+  branch: main-kernel
+  commit: 5e4b54aee3d36418fdcd9b2e3e86eca62a30f36c
+  directory: clang-r596125
+  clang_version: "22.0.2"
+  llvm_commit: de03d430485c884861198b25459851f429cbdbad
+container:
+  base_image: ubuntu:22.04
+  openssl: 3.0.2
+validated_ota:
+  file: lineage-24.0-20261219-nightly-fogos-signed.zip
+  incremental: "013c227a7f"
+  sha256: 60998f3c82ebd507d75e0e608d28296478232a7f3a8f9e0ae52a2dcda0590305
+  post_build_fingerprint: motorola/fogos_g/fogos:15/V1UGS35H.75-14-3-12/c914e9-480680:user/release-keys
+references:
+  droidspaces_oss: https://github.com/ravindu644/Droidspaces-OSS @ 0595f961392fe755ef0da6dacc592064d41cc3a7 (7.6.0, research only)
+  kernelsu_next: https://github.com/KernelSU-Next/KernelSU-Next (evaluated, not adopted)

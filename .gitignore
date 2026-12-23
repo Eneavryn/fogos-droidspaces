@@ -1,0 +1,11 @@
+.env
+kernel-src/
+build-out/
+out-*/
+*.img
+*.zip
+*.tar
+*.tar.zst
+*.ko
+__pycache__/
+.DS_Store
