@@ -43,34 +43,25 @@ for this kernel.
 
 ## Quick start
 
-Fastest path (host build, no environment setup): one script fetches the
-latest LineageOS fogos kernel source and matching nightly OTA, builds the
-Standard profile, and produces a flashable `fogos-boot.img` (APatch-patched
-if you provide a SuperKey):
+There is exactly one build path: the Compose builder container (Docker or
+Podman — dependencies live in the image, nothing is installed on the host).
+One script inside it fetches the latest LineageOS fogos kernel source and
+matching nightly OTA, builds the Standard profile, and produces a flashable
+`fogos-boot.img` in this directory (APatch-patched if you provide a
+SuperKey):
 
 ```bash
 git clone https://github.com/Eneavryn/fogos-droidspaces.git && cd fogos-droidspaces
-./build-fogos.sh
-```
-
-Overrides (kernel commit/branch, OTA date/zip, SuperKey, …) are documented
-in the script header. The container flow below remains the reproducible
-alternative.
-
-```bash
-git clone <this-repo> fogos-droidspaces && cd fogos-droidspaces
-cp .env.example .env   # set KERNEL_SRC to your LineageOS kernel checkout
-docker compose up -d --build        # or: podman compose -f compose.yaml -f compose.podman.yaml up -d --build
-docker compose exec builder bash    # or: podman compose ... exec builder bash
-# inside the builder:
-./scripts/provision-toolchain.sh    # one-time, into the persistent clang-cache volume
-KERNEL_SRC=/src/kernel OUT=/src/out PROFILE=standard ./scripts/configure.sh
-KERNEL_SRC=/src/kernel OUT=/src/out ./scripts/build.sh
-docker compose down                 # keeps clang-cache volume and build outputs
+cp .env.example .env
+docker compose up -d --build
+docker compose exec builder ./scripts/container-quickstart.sh
+docker compose down
 ```
 
 Podman users: add `-f compose.podman.yaml` to every compose command so files
-created in bind mounts keep your host UID/GID. See `docs/CONTAINER.md`.
+created in bind mounts keep your host UID/GID. Overrides (kernel
+commit/branch, OTA date/zip, SuperKey, …) are documented in the script
+header. See `docs/CONTAINER.md` for the environment design.
 
 ## Documentation
 

@@ -1,5 +1,9 @@
 # Building
 
+> Fastest path: inside the builder container, `./scripts/container-quickstart.sh`
+> automates everything below (latest source + OTA → `fogos-boot.img`).
+> The manual steps that follow document what it does, for when you need control.
+
 ## 1. Obtain the upstream source
 
 Validated against LineageOS 24.0 for fogos at kernel commit

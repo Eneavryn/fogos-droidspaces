@@ -1,15 +1,21 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
-# FogOS one-command build (Moto G34 5G / fogos only).
+# FogOS one-command build (Moto G34 5G / fogos only), run INSIDE the builder
+# container — the single supported build path. All dependencies live in the
+# image; the host only gains the gitignored ./kernel-src + ./build-out mounts
+# and ./fogos-boot.img.
 #
-# Copy-paste usage (no environment setup needed):
+# Copy-paste usage (on the host):
 #   git clone https://github.com/Eneavryn/fogos-droidspaces.git && cd fogos-droidspaces
-#   ./build-fogos.sh
+#   cp .env.example .env
+#   docker compose up -d --build            # podman: add -f compose.podman.yaml
+#   docker compose exec builder ./scripts/container-quickstart.sh
+#   docker compose down
 #
 # Defaults fetch the LATEST LineageOS 24.0 fogos kernel source and the latest
 # matching nightly OTA (for the stock ramdisk), then produce:
-#   ./fogos-boot.img   Standard-profile kernel, repacked with the stock ramdisk
-#                      and APatch-patched if a SuperKey is provided.
+#   ./fogos-boot.img (on the host)   Standard-profile kernel, repacked with
+#                      the stock ramdisk, APatch-patched if a SuperKey is given.
 #
 # Zero required configuration. Everything below is optional:
 #   KERNEL_BRANCH   kernel branch             (default lineage-24.0)
@@ -27,36 +33,24 @@
 #   fastboot flash boot fogos-boot.img && fastboot reboot
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")" && pwd)"
-KERNEL_SRC="${KERNEL_SRC:-$ROOT/kernel-src}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+KERNEL_SRC="${KERNEL_SRC:-/src/kernel}"
 KERNEL_BRANCH="${KERNEL_BRANCH:-lineage-24.0}"
 KERNEL_COMMIT="${KERNEL_COMMIT:-}"
-OUT="${OUT:-$ROOT/build-out/kernel}"
-CLANG_HOME="${CLANG_HOME:-$ROOT/build-out/clang-r596125}"
+OUT="${OUT:-/src/out}"
+CLANG_HOME="${CLANG_HOME:-/opt/clang-r596125}"
 PROFILE="${PROFILE:-standard}"
-CACHE="${CACHE:-$ROOT/build-out/quickstart}"
+CACHE="${CACHE:-$OUT/quickstart}"
 KP_VERSION="${KP_VERSION:-0.14.0}"
 PDG_VERSION="${PDG_VERSION:-2.1.0}"
 FINAL_IMG="${FINAL_IMG:-$ROOT/fogos-boot.img}"
-mkdir -p "$CACHE" "$ROOT/build-out"
+mkdir -p "$CACHE"
 step() { echo "[fogos] $*"; }
 
-# --- 0. host dependencies -------------------------------------------------
-need_pkgs=""
-for c in bc flex bison python3 git curl unzip; do command -v "$c" >/dev/null || need_pkgs="$need_pkgs $c"; done
-command -v aarch64-linux-gnu-objcopy >/dev/null || need_pkgs="$need_pkgs binutils-aarch64-linux-gnu"
-if [ -n "$need_pkgs" ]; then
-  if command -v apt-get >/dev/null; then
-    step "installing missing build dependencies:$need_pkgs"
-    sudo apt-get update -qq
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-      build-essential ca-certificates bc flex bison libssl-dev libelf-dev openssl \
-      python3 python3-dev git rsync cpio xz-utils zstd lz4 kmod perl libncurses-dev m4 \
-      binutils-aarch64-linux-gnu curl unzip >/dev/null
-  else
-    echo "ERROR: missing tools:$need_pkgs and no apt-get to install them" >&2; exit 1
-  fi
-fi
+# --- 0. dependencies come from the container image -------------------------
+for c in bc flex bison python3 git curl unzip aarch64-linux-gnu-objcopy; do
+  command -v "$c" >/dev/null || { echo "ERROR: missing $c — run this inside the builder container (see header)" >&2; exit 1; }
+done
 
 # --- 1. kernel source: latest by default ----------------------------------
 if [ ! -d "$KERNEL_SRC/.git" ]; then
@@ -204,7 +198,7 @@ if [ -n "$SUPERKEY" ]; then
   step "APatch-patched image ready: $FINAL_IMG"
 else
   echo "[fogos] WARNING: no SuperKey given — $FINAL_IMG is the repacked kernel WITHOUT root."
-  echo "[fogos] Patch it afterwards with the APatch Manager app, or re-run with SUPERKEY=... ./build-fogos.sh"
+  echo "[fogos] Patch it afterwards with the APatch Manager app, or pass SUPERKEY=... to the compose exec command."
 fi
 
 # --- 6. summary ------------------------------------------------------------
@@ -213,7 +207,7 @@ step "profile       : $PROFILE"
 step "final image   : $FINAL_IMG"
 sha256sum "$FINAL_IMG"
 echo
-echo "Flash it (boot partition only):"
+echo "Flash it on the host (boot partition only; image is in the repo root):"
 echo "  adb reboot bootloader"
-echo "  fastboot flash boot $FINAL_IMG"
+echo "  fastboot flash boot ./$(basename "$FINAL_IMG")"
 echo "  fastboot reboot"
