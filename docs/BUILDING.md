@@ -83,7 +83,8 @@ package (`payload.bin` → `vendor.img` → `/lib/modules`) and interpretation.
 
 Repack the same boot header/ramdisk from a stock boot image of the *same*
 LineageOS build with the new `Image` (mkbootimg, header v3), then patch it
-with APatch (Manager app or KernelPatch `kptools` — patch *after* repacking,
-never before). Flash the APatch output to the `boot` partition only.
+with APatch (Manager app, or `./apatch-patch.sh <boot.img> <output-dir>` —
+patch *after* repacking, never before). Flash the APatch output to the
+`boot` partition only.
 Do not flash a kernel whose CRC audit (step 5) reports changed CRCs unless
 you also replace vendor modules with ones rebuilt from the same tree.

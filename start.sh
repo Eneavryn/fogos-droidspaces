@@ -200,7 +200,7 @@ if [ -n "$SUPERKEY" ]; then
   step "APatch-patched image ready: $FINAL_IMG"
 else
   echo "[fogos] WARNING: no SuperKey given — $FINAL_IMG is the repacked kernel WITHOUT root."
-  echo "[fogos] Patch it afterwards with the APatch Manager app, or pass SUPERKEY=... to the compose exec command."
+  echo "[fogos] Patch it afterwards with ./apatch-patch.sh output/fogos-boot.img output (or the APatch Manager app)."
 fi
 
 # --- 6. summary ------------------------------------------------------------
