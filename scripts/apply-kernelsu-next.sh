@@ -21,6 +21,13 @@ test -d "$KSU_SRC/kernel" || { echo "KSU_SRC not found: $KSU_SRC (clone KernelSU
 echo "checking out KernelSU-Next ref $KSU_REF in $KSU_SRC"
 git -C "$KSU_SRC" fetch --tags --depth 1 origin "$KSU_REF" 2>/dev/null || git -C "$KSU_SRC" fetch --tags origin "$KSU_REF"
 git -C "$KSU_SRC" checkout -q "$KSU_REF"
+# KSU_VERSION is derived from `git rev-list --count HEAD`; a shallow clone
+# reports a bogus low version and the manager then demands a kernel update.
+# Unshallow (blobless is fine) so the count matches the pinned ref.
+if [ -f "$KSU_SRC/.git/shallow" ]; then
+  git -C "$KSU_SRC" fetch --unshallow origin "$KSU_REF"
+  git -C "$KSU_SRC" checkout -q "$KSU_REF"
+fi
 echo "KernelSU-Next at $(git -C "$KSU_SRC" rev-parse HEAD)"
 
 TARGET="$KERNEL_SRC/drivers/kernelsu"
