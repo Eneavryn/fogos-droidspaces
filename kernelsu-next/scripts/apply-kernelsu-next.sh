@@ -6,11 +6,11 @@
 # Kconfig from drivers/Kconfig.
 #
 # Environment:
-#   KERNEL_SRC  kernel checkout (default ./kernel-src)
-#   KSU_SRC     KernelSU-Next checkout (default ./KernelSU-Next)
+#   KERNEL_SRC  kernel checkout (default <repo>/kernel-src)
+#   KSU_SRC     KernelSU-Next checkout (default <repo>/KernelSU-Next)
 #   KSU_REF     ref to check out in KSU_SRC (default v3.4.0-legacy)
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KERNEL_SRC="${KERNEL_SRC:-$ROOT/kernel-src}"
 KSU_SRC="${KSU_SRC:-$ROOT/KernelSU-Next}"
 KSU_REF="${KSU_REF:-v3.4.0-legacy}"
@@ -53,4 +53,4 @@ if ! grep -q 'source "drivers/kernelsu/Kconfig"' "$KERNEL_SRC/drivers/Kconfig"; 
 else
   echo "drivers/Kconfig source line already present"
 fi
-echo "KernelSU-Next integration applied (config symbol: CONFIG_KSU in configs/kernelsu-next.config)."
+echo "KernelSU-Next integration applied (config symbol: CONFIG_KSU in kernelsu-next/configs/kernelsu-next.config)."

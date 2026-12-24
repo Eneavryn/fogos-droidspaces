@@ -26,16 +26,20 @@ customization layer.
 |---|---|---|---|
 | Core (6 options + kABI patches) | yes | 60/60 compatible | yes (reported, Dec 2026) |
 | Extended | yes | 60/60 compatible | not yet |
-| **Sweet Spot (preferred)** | yes | **60/60 compatible** | **not yet** |
+| **Standard (default)** | yes | **60/60 compatible** | **not yet** |
 | Final (experimental) | yes | 0/60 compatible | no — needs all-partition flash |
 
-The **Sweet Spot** profile (Extended + `CONFIG_FHANDLE=y` +
-`CONFIG_FW_LOADER_COMPRESS=y`) is the recommended configuration. See
-`docs/ABI_COMPATIBILITY.md` for the evidence and `docs/DECISIONS.md` for why
-`CGROUP_PIDS` and nftables are excluded from it.
+The **Standard** profile (Extended + `CONFIG_FHANDLE=y` +
+`CONFIG_FW_LOADER_COMPRESS=y`) is the default configuration, paired with
+**APatch** root (boot-image patching after repacking; see
+`docs/BUILDING.md`). See `docs/ABI_COMPATIBILITY.md` for the evidence and
+`docs/DECISIONS.md` for why `CGROUP_PIDS` and nftables are excluded.
 
-Root solution: **APatch** (boot-image patching after repacking; see
-`docs/BUILDING.md`). KernelSU-Next was evaluated and deliberately not adopted.
+KernelSU-Next remains available as a separate optional variant under
+[`kernelsu-next/`](kernelsu-next/README.md) — own scripts, Docker
+definitions and documentation — but it is **not** the default root
+solution; see that directory for why, including the hook-mode decision
+for this kernel.
 
 ## Quick start
 
@@ -46,7 +50,7 @@ docker compose up -d --build        # or: podman compose -f compose.yaml -f comp
 docker compose exec builder bash    # or: podman compose ... exec builder bash
 # inside the builder:
 ./scripts/provision-toolchain.sh    # one-time, into the persistent clang-cache volume
-KERNEL_SRC=/src/kernel OUT=/src/out PROFILE=sweet-spot ./scripts/configure.sh
+KERNEL_SRC=/src/kernel OUT=/src/out PROFILE=standard ./scripts/configure.sh
 KERNEL_SRC=/src/kernel OUT=/src/out ./scripts/build.sh
 docker compose down                 # keeps clang-cache volume and build outputs
 ```
@@ -62,6 +66,8 @@ created in bind mounts keep your host UID/GID. See `docs/CONTAINER.md`.
 - [ABI compatibility](docs/ABI_COMPATIBILITY.md) — methodology and measured results
 - [Decisions](docs/DECISIONS.md) — why features were included or excluded
 - [Maintenance](docs/MAINTENANCE.md) — updating for future LineageOS releases
+- [KernelSU-Next variant](kernelsu-next/README.md) — optional alternative root path (separate build/Docker/docs)
+- [Edge cases](docs/EDGE-CASES.md) — build-environment traps and workarounds
 - [Compatibility summary](reports/compatibility-summary.md) — compact evidence tables
 - [Upstream versions](manifests/upstream-versions.yml) — exact pins
 - [Research snapshots](research/README.md) — upstream DroidSpaces/KernelSU-Next sources as investigated
@@ -70,7 +76,7 @@ created in bind mounts keep your host UID/GID. See `docs/CONTAINER.md`.
 
 Clone this repository → obtain the maintained LineageOS fogos source →
 configure paths (`.env`) → start the Compose builder → provision the pinned
-toolchain → apply patches → merge the Sweet Spot configuration → build →
+toolchain → apply patches → merge the Standard configuration → build →
 extract the new release's stock modules → run the CRC audit → package and
 test. Details: `docs/MAINTENANCE.md`. Improvements land here first; the
 development workspace is only a local build environment.

@@ -10,13 +10,13 @@ from the development workspace are not redistributed.
 | Stock baseline (local rebuild) | 14,237 | — (reference) | 60/60 |
 | Core DroidSpaces (+kABI patches) | 14,238 | 0 | 60/60 |
 | Extended | 14,284 | 0 | 60/60 |
-| **Sweet Spot** (Extended + FHANDLE + FW_LOADER_COMPRESS) | 14,284 | **0** | **60/60** |
-| Final (Sweet Spot + CGROUP_PIDS + nftables) | 14,342 | 4,429 | 0/60 (900 mismatched imports) |
+| **Standard** (Extended + FHANDLE + FW_LOADER_COMPRESS) | 14,284 | **0** | **60/60** |
+| Final (Standard + CGROUP_PIDS + nftables) | 14,342 | 4,429 | 0/60 (900 mismatched imports) |
 
 Feature isolation measured separately: FHANDLE/FW-compress alone = 0 changes;
 `CGROUP_PIDS` alone = 4,433 changed; nftables set alone = 2,717 changed;
 combined effect exactly additive (no interaction symbols).
 
-Validation levels: Sweet Spot/Extended/Final are compiled and CRC-audited.
+Validation levels: Standard/Extended/Final are compiled and CRC-audited.
 The core-modified lineage was reported booting on device (Dec 2026);
-Sweet Spot boot test is still outstanding.
+the Standard boot test is still outstanding.

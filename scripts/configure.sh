@@ -5,13 +5,15 @@
 #   KERNEL_SRC   LineageOS kernel checkout (default ./kernel-src)
 #   OUT          output directory (default ./build-out/kernel)
 #   CLANG_HOME   toolchain dir containing bin/clang (default /opt/clang-r596125)
-#   PROFILE      core|extended|sweet-spot|final|ksu-sweet-spot (default sweet-spot)
+#   PROFILE      core|extended|standard|final (default standard)
+#                The KernelSU-Next alternative lives under kernelsu-next/ and
+#                merges its own fragment on top of the standard profile.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 KERNEL_SRC="${KERNEL_SRC:-$ROOT/kernel-src}"
 OUT="${OUT:-$ROOT/build-out/kernel}"
 CLANG_HOME="${CLANG_HOME:-/opt/clang-r596125}"
-PROFILE="${PROFILE:-sweet-spot}"
+PROFILE="${PROFILE:-standard}"
 export PATH="$CLANG_HOME/bin:$PATH"
 export LD_LIBRARY_PATH="$CLANG_HOME/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 MK="make -C $KERNEL_SRC O=$OUT ARCH=arm64 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CC=clang LD=ld.lld"
@@ -30,20 +32,15 @@ merge "$ROOT/configs/droidspaces-core.config"
 case "$PROFILE" in
   core) ;;
   extended) merge "$ROOT/configs/droidspaces-extended.config" ;;
-  sweet-spot)
+  standard)
     merge "$ROOT/configs/droidspaces-extended.config"
-    merge "$ROOT/configs/droidspaces-sweet-spot.config"
+    merge "$ROOT/configs/droidspaces-standard.config"
     ;;
   final)
     merge "$ROOT/configs/droidspaces-extended.config"
     merge "$ROOT/configs/droidspaces-final.config"
     ;;
-  ksu-sweet-spot)
-    merge "$ROOT/configs/droidspaces-extended.config"
-    merge "$ROOT/configs/droidspaces-sweet-spot.config"
-    merge "$ROOT/configs/kernelsu-next.config"
-    ;;
-  *) echo "unknown PROFILE=$PROFILE (core|extended|sweet-spot|final|ksu-sweet-spot)" >&2; exit 1 ;;
+  *) echo "unknown PROFILE=$PROFILE (core|extended|standard|final)" >&2; exit 1 ;;
 esac
 echo "configured: $OUT/.config (profile=$PROFILE)"
 grep -E '^CONFIG_(SYSVIPC|POSIX_MQUEUE|IPC_NS|PID_NS|DEVTMPFS|USER_NS)=' "$OUT/.config" || true

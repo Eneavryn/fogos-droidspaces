@@ -31,29 +31,26 @@ QGKI kernel (vendor modules would fail MODVERSIONS checks).
 
 `scripts/configure.sh` runs the exact validated LineageOS merge chain
 (`holi-qgki_defconfig` → lineage fragment → fogos fragment → core fragment →
-extended → sweet-spot/final) using the same make variables as LineageOS'
+extended → standard/final) using the same make variables as LineageOS'
 `kernel.mk` (`ARCH=arm64 CLANG_TRIPLE=aarch64-linux-gnu-
 CROSS_COMPILE=aarch64-linux-gnu- CC=clang LD=ld.lld`):
 
 ```bash
-KERNEL_SRC=/src/kernel OUT=/src/out PROFILE=sweet-spot ./scripts/configure.sh
+KERNEL_SRC=/src/kernel OUT=/src/out PROFILE=standard ./scripts/configure.sh
 ```
 
-Profiles: `core` (6 options), `extended`, `sweet-spot` (default, recommended),
-`final` (experimental; breaks stock-module compatibility — see ABI doc), and
-`ksu-sweet-spot` (sweet spot plus built-in KernelSU-Next, see below).
-For an unattended Codespaces build (clone pinned kernel + KernelSU-Next
-legacy, apply patches, provision toolchain, configure, build), run
-`scripts/codespace-build.sh` inside the devcontainer.
+Profiles: `core` (6 options), `extended`, `standard` (default, recommended),
+and `final` (experimental; breaks stock-module compatibility — see ABI doc).
 
-## KernelSU-Next variant (experimental)
+## KernelSU-Next variant (optional, separate)
 
-`scripts/apply-kernelsu-next.sh` integrates KernelSU-Next built-in
-(`CONFIG_KSU=y`, legacy line for 5.4/GKI-1.0 kernels; requires `deploy` via
-setup-equivalent symlink + Makefile/Kconfig entries, not an LKM). It is an
-alternative root path to APatch — do not combine both in one image, and
-re-run the full CRC audit (`docs/ABI_COMPATIBILITY.md`) before considering
-any device use. SUSFS is explicitly out of scope.
+The alternative built-in KernelSU-Next root path lives entirely under
+`kernelsu-next/` — its own config fragment, integration/build scripts,
+Docker definitions and documentation ([`kernelsu-next/README.md`](../kernelsu-next/README.md)).
+It is **not** the default: APatch (step 6 below) is. Do not combine both
+root solutions in one image, and re-run the full CRC audit
+(`docs/ABI_COMPATIBILITY.md`) before considering any device use of the
+variant. SUSFS is explicitly out of scope.
 
 ## 4. Build
 

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT
+# Builder service for the OPTIONAL KernelSU-Next variant (self-contained).
+# Works with Docker Compose and Podman Compose. Podman users: add the
+# project-root override:  podman compose -f kernelsu-next/compose.yaml -f compose.podman.yaml up -d
+# Relative bind sources resolve relative to this file's directory (kernelsu-next/).
+services:
+  builder:
+    build:
+      context: ..
+      dockerfile: kernelsu-next/Dockerfile
+      args:
+        UID: "${UID:-1000}"
+        GID: "${GID:-1000}"
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+    command: sleep infinity
+    environment:
+      KERNEL_SRC: /src/kernel
+      KSU_SRC: /src/kernelsu-next-src
+      OUT: /src/out
+      CLANG_HOME: /opt/clang-r596125
+    volumes:
+      - ../:/workspace
+      - ${KERNEL_SRC:-../kernel-src}:/src/kernel
+      - ${KSU_SRC:-../KernelSU-Next}:/src/kernelsu-next-src
+      - ${BUILD_OUT:-../build-out}:/src/out
+      - clang-cache:/opt/clang-r596125
+
+volumes:
+  clang-cache:

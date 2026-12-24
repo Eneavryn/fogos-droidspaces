@@ -24,8 +24,8 @@ validating the reference. Against candidates:
 |---|---|---|
 | Core (6 options + kABI patches) | 0 | 60/60 |
 | Extended | 0 | 60/60 |
-| **Sweet Spot** (Extended + FHANDLE + FW_LOADER_COMPRESS) | **0** | **60/60** |
-| Final (sweet spot + CGROUP_PIDS + nftables) | 4,429 | 0/60 (900 mismatched imports) |
+| **Standard** (Extended + FHANDLE + FW_LOADER_COMPRESS) | **0** | **60/60** |
+| Final (Standard + CGROUP_PIDS + nftables) | 4,429 | 0/60 (900 mismatched imports) |
 
 Feature isolation (each measured by building, not by inspection alone):
 FHANDLE + firmware compression: 0 changed. `CGROUP_PIDS` alone: 4,433

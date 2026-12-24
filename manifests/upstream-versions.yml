@@ -24,4 +24,4 @@ validated_ota:
   post_build_fingerprint: motorola/fogos_g/fogos:15/V1UGS35H.75-14-3-12/c914e9-480680:user/release-keys
 references:
   droidspaces_oss: https://github.com/ravindu644/Droidspaces-OSS @ 0595f961392fe755ef0da6dacc592064d41cc3a7 (7.6.0, research only)
-  kernelsu_next: https://github.com/KernelSU-Next/KernelSU-Next (evaluated, not adopted)
+  kernelsu_next: https://github.com/KernelSU-Next/KernelSU-Next @ v3.4.0-legacy (legacy branch, UAPI 4, kprobe hooks) — optional variant under kernelsu-next/, not the default (APatch is)
