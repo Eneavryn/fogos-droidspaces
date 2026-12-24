@@ -52,23 +52,21 @@ as hints, not truth — always verify against the actual tree.
 
 ## Building
 
-Container (Podman shown; Docker works with the same portable file):
+Same fashion as the default stack — inside its own builder container
+(Docker shown; Podman: add `-f compose.podman.yaml` to every command).
+`next-start.sh` clones the latest pinned sources, builds, fetches the
+matching nightly OTA, repacks with the stock ramdisk, and dumps the image
+to `./output/fogos-kernelsu-next-boot.img` (override with `OUTPUT=...`):
 
 ```bash
-podman compose -f kernelsu-next/compose.yaml -f compose.podman.yaml up -d --build
-podman compose -f kernelsu-next/compose.yaml -f compose.podman.yaml exec builder bash
-# inside the builder:
-./scripts/provision-toolchain.sh
-./kernelsu-next/scripts/build.sh   # clones pinned kernel + KSU legacy, patches, builds
+docker compose -f kernelsu-next/compose.yaml up -d --build
+docker compose -f kernelsu-next/compose.yaml exec builder ./kernelsu-next/next-start.sh
+docker compose -f kernelsu-next/compose.yaml down
 ```
 
-Or on a plain Linux host (the script installs missing deps and is resumable):
-
-```bash
-./kernelsu-next/scripts/build.sh
-```
-
-Manual equivalent: apply `../scripts/apply-patches.sh`, run
+For the kernel-build phase alone (no packaging), `scripts/build.sh` remains
+the resumable pipeline (`./kernelsu-next/scripts/build.sh` inside the
+builder). Manual equivalent: apply `../scripts/apply-patches.sh`, run
 `kernelsu-next/scripts/apply-kernelsu-next.sh`, configure with
 `PROFILE=standard` (`../scripts/configure.sh`), merge
 `kernelsu-next/configs/kernelsu-next.config`, build with
@@ -122,7 +120,8 @@ the paired v3.4.0 manager/`ksud` install is the remaining device test.
 
 | Path | Purpose |
 |---|---|
+| `next-start.sh` | one-command automation inside the builder (clone → build → OTA repack → `output/`) |
 | `configs/kernelsu-next.config` | `CONFIG_KSU=y` fragment (merged on top of Standard) |
 | `scripts/apply-kernelsu-next.sh` | setup.sh-equivalent integration (symlink + Makefile/Kconfig, unshallow) |
-| `scripts/build.sh` | full fresh-workspace pipeline (clone pinned sources → build) |
+| `scripts/build.sh` | resumable kernel-build pipeline phase (clone pinned sources → build) |
 | `Dockerfile`, `compose.yaml` | self-contained builder for this variant |

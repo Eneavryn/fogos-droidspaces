@@ -47,14 +47,14 @@ There is exactly one build path: the Compose builder container (Docker or
 Podman — dependencies live in the image, nothing is installed on the host).
 One script inside it fetches the latest LineageOS fogos kernel source and
 matching nightly OTA, builds the Standard profile, and produces a flashable
-`fogos-boot.img` in this directory (APatch-patched if you provide a
-SuperKey):
+`./output/fogos-boot.img` (APatch-patched if you provide a SuperKey;
+override the destination with `OUTPUT=...`):
 
 ```bash
 git clone https://github.com/Eneavryn/fogos-droidspaces.git && cd fogos-droidspaces
 cp .env.example .env
 docker compose up -d --build
-docker compose exec builder ./scripts/container-quickstart.sh
+docker compose exec builder ./start.sh
 docker compose down
 ```
 

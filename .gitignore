@@ -1,6 +1,8 @@
 .env
 kernel-src/
 build-out/
+output/*
+!output/.gitkeep
 out-*/
 *.img
 *.zip

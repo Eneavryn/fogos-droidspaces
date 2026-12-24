@@ -3,18 +3,18 @@
 # FogOS one-command build (Moto G34 5G / fogos only), run INSIDE the builder
 # container — the single supported build path. All dependencies live in the
 # image; the host only gains the gitignored ./kernel-src + ./build-out mounts
-# and ./fogos-boot.img.
+# and ./output/fogos-boot.img.
 #
 # Copy-paste usage (on the host):
 #   git clone https://github.com/Eneavryn/fogos-droidspaces.git && cd fogos-droidspaces
 #   cp .env.example .env
 #   docker compose up -d --build            # podman: add -f compose.podman.yaml
-#   docker compose exec builder ./scripts/container-quickstart.sh
+#   docker compose exec builder ./start.sh
 #   docker compose down
 #
 # Defaults fetch the LATEST LineageOS 24.0 fogos kernel source and the latest
 # matching nightly OTA (for the stock ramdisk), then produce:
-#   ./fogos-boot.img (on the host)   Standard-profile kernel, repacked with
+#   ./output/fogos-boot.img (host)   Standard-profile kernel, repacked with
 #                      the stock ramdisk, APatch-patched if a SuperKey is given.
 #
 # Zero required configuration. Everything below is optional:
@@ -28,12 +28,13 @@
 #                                              otherwise skip APatch patching)
 #   KP_VERSION      KernelPatch release       (default 0.14.0, needs kptools)
 #   JOBS            parallel make jobs        (default nproc, via scripts/build.sh)
+#   OUTPUT          final boot.img path       (default ./output/fogos-boot.img)
 #
 # The script never flashes anything. Final step is yours:
-#   fastboot flash boot fogos-boot.img && fastboot reboot
+#   fastboot flash boot output/fogos-boot.img && fastboot reboot
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")" && pwd)"
 KERNEL_SRC="${KERNEL_SRC:-/src/kernel}"
 KERNEL_BRANCH="${KERNEL_BRANCH:-lineage-24.0}"
 KERNEL_COMMIT="${KERNEL_COMMIT:-}"
@@ -43,8 +44,9 @@ PROFILE="${PROFILE:-standard}"
 CACHE="${CACHE:-$OUT/quickstart}"
 KP_VERSION="${KP_VERSION:-0.14.0}"
 PDG_VERSION="${PDG_VERSION:-2.1.0}"
-FINAL_IMG="${FINAL_IMG:-$ROOT/fogos-boot.img}"
-mkdir -p "$CACHE"
+OUTPUT="${OUTPUT:-$ROOT/output/fogos-boot.img}"
+FINAL_IMG="${FINAL_IMG:-$OUTPUT}"
+mkdir -p "$CACHE" "$(dirname "$FINAL_IMG")"
 step() { echo "[fogos] $*"; }
 
 # --- 0. dependencies come from the container image -------------------------
