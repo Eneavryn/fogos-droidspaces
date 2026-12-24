@@ -43,6 +43,20 @@ for this kernel.
 
 ## Quick start
 
+Fastest path (host build, no environment setup): one script fetches the
+latest LineageOS fogos kernel source and matching nightly OTA, builds the
+Standard profile, and produces a flashable `fogos-boot.img` (APatch-patched
+if you provide a SuperKey):
+
+```bash
+git clone https://github.com/Eneavryn/fogos-droidspaces.git && cd fogos-droidspaces
+./build-fogos.sh
+```
+
+Overrides (kernel commit/branch, OTA date/zip, SuperKey, …) are documented
+in the script header. The container flow below remains the reproducible
+alternative.
+
 ```bash
 git clone <this-repo> fogos-droidspaces && cd fogos-droidspaces
 cp .env.example .env   # set KERNEL_SRC to your LineageOS kernel checkout
