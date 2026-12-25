@@ -1,13 +1,18 @@
 # Building
 
-> Fastest path: inside the builder container, `./start.sh`
-> automates everything below (latest source + OTA → `output/fogos-boot.img`).
+> Fastest path: drop the official `boot.img` in `./input/`, then inside the
+> builder container `./start.sh` automates everything below (pinned validated
+> source, commit read from your `boot.img` → `output/fogos-boot.img`).
 > The manual steps that follow document what it does, for when you need control.
 
 ## 1. Obtain the upstream source
 
 Validated against LineageOS 24.0 for fogos at kernel commit
-`d38029118fc8af277fd95b6ad0b3c98609fc85e0`:
+`d38029118fc8af277fd95b6ad0b3c98609fc85e0` (the kernel of the official
+2026-12-19 fogos nightly; `start.sh` defaults to this pin — branch tip is
+available via `REFRESH=1` after revalidation, see `docs/MAINTENANCE.md`).
+The stock `boot.img` is never fetched automatically: supply the official
+image from the matching build at `./input/boot.img` (see `./start.sh` header).
 
 ```bash
 git clone https://github.com/LineageOS/android_kernel_motorola_sm6375 kernel-src

@@ -55,7 +55,7 @@ docker compose down
 
 Podman users: add `-f compose.podman.yaml` to every compose command so files
 created in bind mounts keep your host UID/GID. Overrides (kernel
-commit/branch, OTA date/zip, …) are documented in the script header.
+commit/branch, boot.img path, …) are documented in the script header.
 See `docs/CONTAINER.md` for the environment design.
 
 ## Documentation

@@ -3,6 +3,8 @@ kernel-src/
 build-out/
 output/*
 !output/.gitkeep
+input/*
+!input/.gitkeep
 out-*/
 *.img
 *.zip

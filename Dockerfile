@@ -32,6 +32,7 @@ RUN apt-get update \
       libncurses-dev \
       m4 \
       binutils-aarch64-linux-gnu \
+      curl \
  && rm -rf /var/lib/apt/lists/*
 
 # Non-root builder user. UID/GID are overridable at build time to match the host caller;

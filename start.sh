@@ -12,18 +12,23 @@
 #   docker compose exec builder ./start.sh
 #   docker compose down
 #
-# Defaults fetch the LATEST LineageOS 24.0 fogos kernel source and the latest
-# matching nightly OTA (for the stock ramdisk), then produce:
-#   ./output/fogos-boot.img (host)   Standard-profile kernel, repacked with
-#                      the stock ramdisk. (No root patching is bundled.)
+# Defaults build the PINNED validated pair: kernel commit d3802911… (the
+# kernel of the official 2026-12-19 fogos nightly, see
+# manifests/upstream-versions.yml) + the official boot.img YOU supply in
+# ./input/ (stock ramdisk for repacking; nothing is fetched automatically).
+# Output: ./output/fogos-boot.img (no root patching is bundled).
 #
-# Zero required configuration. Everything below is optional:
+# Zero required configuration. Optional overrides:
 #   KERNEL_BRANCH   kernel branch             (default lineage-24.0)
-#   KERNEL_COMMIT   exact kernel commit       (default: branch tip)
-#   REFRESH=1       re-fetch branch tip even if a checkout already exists
+#   KERNEL_COMMIT   exact kernel commit       (default: validated pin d3802911…)
+#   REFRESH=1       build branch tip instead of the pinned commit
+#   BOOT_IMG        path to the official boot.img to repack with.
+#                   Manual step (the normal path): drop it at
+#                   ./input/boot.img — the script reads the kernel commit
+#                   from its banner (-g<short-sha>) and builds that commit
+#                   (unless KERNEL_COMMIT is set explicitly). No automatic
+#                   fetching of boot images.
 #   PROFILE         config profile            (default standard)
-#   OTA_DATE        OTA build date YYYYMMDD   (default: latest nightly found)
-#   OTA_ZIP         local OTA zip path or URL (overrides OTA_DATE probing)
 #   JOBS            parallel make jobs        (default nproc, via scripts/build.sh)
 #   OUTPUT          final boot.img path       (default ./output/fogos-boot.img)
 #
@@ -34,41 +39,94 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 KERNEL_SRC="${KERNEL_SRC:-/src/kernel}"
 KERNEL_BRANCH="${KERNEL_BRANCH:-lineage-24.0}"
-KERNEL_COMMIT="${KERNEL_COMMIT:-}"
+KERNEL_COMMIT_EXPLICIT=0; [ -n "${KERNEL_COMMIT+x}" ] && KERNEL_COMMIT_EXPLICIT=1
+KERNEL_COMMIT="${KERNEL_COMMIT:-d38029118fc8af277fd95b6ad0b3c98609fc85e0}"
 OUT="${OUT:-/src/out}"
 CLANG_HOME="${CLANG_HOME:-/opt/clang-r596125}"
 PROFILE="${PROFILE:-standard}"
 CACHE="${CACHE:-$OUT/quickstart}"
-PDG_VERSION="${PDG_VERSION:-2.1.0}"
 OUTPUT="${OUTPUT:-$ROOT/output/fogos-boot.img}"
 FINAL_IMG="${FINAL_IMG:-$OUTPUT}"
 mkdir -p "$CACHE" "$(dirname "$FINAL_IMG")"
 step() { echo "[fogos] $*"; }
 
 # --- 0. dependencies come from the container image -------------------------
-for c in bc flex bison python3 git curl unzip aarch64-linux-gnu-objcopy; do
+for c in bc flex bison python3 git curl aarch64-linux-gnu-objcopy; do
   command -v "$c" >/dev/null || { echo "ERROR: missing $c — run this inside the builder container (see header)" >&2; exit 1; }
 done
 
-# --- 1. kernel source: latest by default ----------------------------------
+# --- 1. stock boot.img (supplied manually; never fetched) -------------------
+fetch_googlesource() { curl -fsSL "$1" | base64 -d > "$2"; }
+mkdir -p "$CACHE"
+STOCK_BOOT=""
+MANUAL_BOOT=0
+if [ -n "${BOOT_IMG:-}" ]; then
+  [ -f "$BOOT_IMG" ] || { echo "ERROR: BOOT_IMG not found: $BOOT_IMG" >&2; exit 1; }
+  STOCK_BOOT="$BOOT_IMG"; MANUAL_BOOT=1
+  step "using supplied boot image: $STOCK_BOOT"
+elif [ -f "$ROOT/input/boot.img" ]; then
+  # manual step: drop the official boot.img in input/ and it is used as-is
+  # (no API fetch); its banner selects the kernel commit (see stage 1b)
+  STOCK_BOOT="$ROOT/input/boot.img"; MANUAL_BOOT=1
+  step "using supplied boot image: $STOCK_BOOT"
+elif [ -f "$ROOT/output/boot.img" ]; then
+  STOCK_BOOT="$ROOT/output/boot.img"; MANUAL_BOOT=1
+  step "using supplied boot image: $STOCK_BOOT"
+else
+  echo "ERROR: no boot.img supplied." >&2
+  echo "Drop the official fogos boot.img at ./input/boot.img (host path)," >&2
+  echo "or set BOOT_IMG=/path/to/boot.img. This script never fetches boot images." >&2
+  exit 1
+fi
+[ "$(head -c 8 "$STOCK_BOOT")" = "ANDROID!" ] || { echo "ERROR: not an Android boot image: $STOCK_BOOT" >&2; exit 1; }
+
+# --- 1b. detect kernel commit from the boot.img banner ---------------------
+# Always (unless KERNEL_COMMIT was set explicitly): the supplied image's
+# banner is the source of truth for which commit to build.
+if [ "$KERNEL_COMMIT_EXPLICIT" = 0 ]; then
+  SHORT_SHA="$(python3 - "$STOCK_BOOT" <<'PY'
+import re, struct, sys
+d = open(sys.argv[1], 'rb').read()
+assert d[:8] == b'ANDROID!'
+ksize, = struct.unpack_from('<I', d, 8)
+kernel = d[4096:4096 + ksize]
+short = ''
+for m in re.finditer(rb'Linux version [^\x00]{0,300}', kernel):
+    mm = re.search(r'-g([0-9a-f]{8,40})', m.group(0).decode('utf-8', 'replace'))
+    if mm:
+        short = mm.group(1); break
+print(short)
+PY
+)"
+  if [ -n "$SHORT_SHA" ]; then
+    FULL_SHA="$(curl -fsSL "https://api.github.com/repos/LineageOS/android_kernel_motorola_sm6375/commits/$SHORT_SHA" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("sha",""))')"
+    if [ -n "$FULL_SHA" ]; then
+      KERNEL_COMMIT="$FULL_SHA"
+      step "auto-detected kernel commit from boot.img banner: $FULL_SHA"
+    else
+      echo "[fogos] WARNING: could not resolve banner short-sha $SHORT_SHA; keeping pinned commit" >&2
+    fi
+  else
+    echo "[fogos] WARNING: no commit hash found in boot.img banner; keeping pinned commit" >&2
+  fi
+fi
+
+# --- 2. kernel source: pinned validated commit by default ------------------
 if [ ! -d "$KERNEL_SRC/.git" ]; then
   step "cloning LineageOS kernel ($KERNEL_BRANCH, blobless)"
   git clone --depth 1 --filter=blob:none --single-branch -b "$KERNEL_BRANCH" \
     https://github.com/LineageOS/android_kernel_motorola_sm6375 "$KERNEL_SRC"
 fi
-checkout_ref=""
-[ -n "$KERNEL_COMMIT" ] && checkout_ref="$KERNEL_COMMIT"
-[ "${REFRESH:-}" = "1" ] && [ -z "$checkout_ref" ] && checkout_ref="$KERNEL_BRANCH"
-if [ -n "$checkout_ref" ]; then
-  step "updating kernel checkout to $checkout_ref"
-  git -C "$KERNEL_SRC" fetch --depth 1 origin "$checkout_ref" || git -C "$KERNEL_SRC" fetch origin "$checkout_ref"
-  git -C "$KERNEL_SRC" reset --hard -q HEAD   # drop previously applied FogOS patches; reapplied below
-  git -C "$KERNEL_SRC" checkout -q "$checkout_ref"
-fi
+checkout_ref="$KERNEL_COMMIT"
+[ "${REFRESH:-}" = "1" ] && checkout_ref="$KERNEL_BRANCH"
+step "updating kernel checkout to $checkout_ref"
+git -C "$KERNEL_SRC" fetch --depth 1 origin "$checkout_ref" || git -C "$KERNEL_SRC" fetch origin "$checkout_ref"
+git -C "$KERNEL_SRC" reset --hard -q HEAD   # drop previously applied FogOS patches; reapplied below
+git -C "$KERNEL_SRC" checkout -q "$checkout_ref"
 KERNEL_COMMIT_RESOLVED="$(git -C "$KERNEL_SRC" rev-parse HEAD)"
 step "kernel source: $KERNEL_COMMIT_RESOLVED"
 
-# --- 2. patches, toolchain, configure, build ------------------------------
+# --- 3. patches, toolchain, configure, build ------------------------------
 step "applying FogOS kABI patches"
 KERNEL_SRC="$KERNEL_SRC" "$ROOT/scripts/apply-patches.sh"
 step "provisioning pinned Clang toolchain (one-time)"
@@ -80,67 +138,17 @@ KERNEL_SRC="$KERNEL_SRC" OUT="$OUT" CLANG_HOME="$CLANG_HOME" "$ROOT/scripts/buil
 IMAGE="$OUT/arch/arm64/boot/Image"
 test -f "$IMAGE" || { echo "ERROR: built Image not found at $IMAGE" >&2; exit 1; }
 
-# --- 3. stock ramdisk from the matching OTA -------------------------------
-fetch_googlesource() { # url outfile
-  curl -fsSL "$1" | base64 -d > "$2"
-}
-mkdir -p "$CACHE/tools" "$CACHE/ota"
-if [ -n "${OTA_ZIP:-}" ]; then
-  if [ -f "$OTA_ZIP" ]; then OTA_FILE="$OTA_ZIP";
-  else OTA_FILE="$CACHE/$(basename "$OTA_ZIP")"; curl -L -C - -o "$OTA_FILE" "$OTA_ZIP"; fi
-else
-  OTA_DATE_SET="${OTA_DATE:-}"
-  if [ -z "$OTA_DATE_SET" ]; then
-    for i in 0 1 2 3 4 5 6; do
-      d=$(date -u -d "-$i days" +%Y%m%d 2>/dev/null || date -u +%Y%m%d)
-      url="https://download.lineageos.org/fogos/lineage-24.0-$d-NIGHTLY-fogos.zip"
-      code=$(curl -s -o /dev/null -w '%{http_code}' -I "$url")
-      if [ "$code" = 200 ]; then OTA_DATE_SET="$d"; OTA_URL="$url"; break; fi
-    done
-  fi
-  [ -n "$OTA_DATE_SET" ] || { echo "ERROR: no nightly OTA found in the last week" >&2; exit 1; }
-  OTA_FILE="$CACHE/lineage-24.0-$OTA_DATE_SET-NIGHTLY-fogos.zip"
-  OTA_URL="${OTA_URL:-https://download.lineageos.org/fogos/lineage-24.0-$OTA_DATE_SET-NIGHTLY-fogos.zip}"
-  step "downloading nightly OTA $OTA_DATE_SET (one-time, ~1.5 GB, resumable)"
-  curl -L -C - -o "$OTA_FILE" "$OTA_URL"
-fi
-OTA_DIR="$CACHE/ota/$(basename "$OTA_FILE" .zip)"
-mkdir -p "$OTA_DIR"
-if [ ! -f "$OTA_DIR/payload.bin" ]; then
-  step "extracting payload.bin from OTA"
-  unzip -o -q "$OTA_FILE" payload.bin -d "$OTA_DIR"
-fi
-PDG="$CACHE/tools/payload-dumper-go"
-if [ ! -x "$PDG" ]; then
-  case "$(uname -m)" in
-    x86_64) pdg_arch=amd64 ;;
-    aarch64|arm64) pdg_arch=arm64 ;;
-    *) echo "ERROR: unsupported host arch $(uname -m) for payload-dumper-go" >&2; exit 1 ;;
-  esac
-  step "fetching payload-dumper-go $PDG_VERSION"
-  curl -fsSL -o "$CACHE/tools/pdg.tar.gz" \
-    "https://github.com/ssut/payload-dumper-go/releases/download/$PDG_VERSION/payload-dumper-go_${PDG_VERSION}_linux_${pdg_arch}.tar.gz"
-  tar xzf "$CACHE/tools/pdg.tar.gz" -C "$CACHE/tools" payload-dumper-go
-  chmod +x "$PDG"
-fi
-if [ ! -f "$OTA_DIR/boot.img" ]; then
-  step "extracting stock boot.img from payload"
-  "$PDG" -p boot -o "$OTA_DIR" "$OTA_DIR/payload.bin"
-fi
-STOCK_BOOT="$OTA_DIR/boot.img"
-test -f "$STOCK_BOOT" || { echo "ERROR: stock boot.img not extracted" >&2; exit 1; }
-
 # --- 4. repack: new kernel + stock ramdisk/header values ------------------
 step "repacking boot image (new kernel, stock ramdisk)"
 MKBOOTIMG_SRC="$CACHE/tools/mkbootimg-src"
 if [ ! -f "$MKBOOTIMG_SRC/mkbootimg.py" ]; then
-  # sparse clone: mkbootimg.py imports its sibling gki/ package, so a lone file is not enough
-  git clone --depth 1 --filter=blob:none --sparse https://android.googlesource.com/platform/system/tools/mkbootimg "$MKBOOTIMG_SRC"
-  git -C "$MKBOOTIMG_SRC" sparse-checkout set gki
-  git -C "$MKBOOTIMG_SRC" checkout -q HEAD
+  # plain clone (repo is tiny): mkbootimg.py imports its sibling gki/ package,
+  # and sparse-checkout semantics vary across git versions — don't rely on them
+  rm -rf "$MKBOOTIMG_SRC"
+  git clone --depth 1 --filter=blob:none https://android.googlesource.com/platform/system/tools/mkbootimg "$MKBOOTIMG_SRC"
 fi
 fetch_googlesource "https://android.googlesource.com/platform/external/avb/+/refs/heads/main/avbtool.py?format=TEXT" "$CACHE/tools/avbtool.py"
-python3 - "$STOCK_BOOT" "$CACHE/ota" <<'PY'
+python3 - "$STOCK_BOOT" "$CACHE" <<'PY'
 import struct, sys, math
 src, outdir = sys.argv[1], sys.argv[2]
 d = open(src, 'rb').read()
@@ -157,13 +165,13 @@ open(outdir + '/os_patch_level.txt', 'w').write(f"{year}-{month:02d}")
 open(outdir + '/cmdline.txt', 'w').write(cmdline)
 print(f"stock header: kernel={ksize} ramdisk={rsize} os={major}.{minor}.{patch} patch={year}-{month:02d} cmdline={cmdline!r}")
 PY
-OS_VERSION="$(cat "$CACHE/ota/os_version.txt")"
-OS_PATCH_LEVEL="$(cat "$CACHE/ota/os_patch_level.txt")"
-CMDLINE="$(cat "$CACHE/ota/cmdline.txt")"
+OS_VERSION="$(cat "$CACHE/os_version.txt")"
+OS_PATCH_LEVEL="$(cat "$CACHE/os_patch_level.txt")"
+CMDLINE="$(cat "$CACHE/cmdline.txt")"
 REPACKED="$CACHE/fogos-repacked-boot.img"
 python3 "$MKBOOTIMG_SRC/mkbootimg.py" --header_version 3 \
   --os_version "$OS_VERSION" --os_patch_level "$OS_PATCH_LEVEL" \
-  --kernel "$IMAGE" --ramdisk "$CACHE/ota/ramdisk" --cmdline "$CMDLINE" -o "$REPACKED"
+  --kernel "$IMAGE" --ramdisk "$CACHE/ramdisk" --cmdline "$CMDLINE" -o "$REPACKED"
 python3 "$CACHE/tools/avbtool.py" add_hash_footer --image "$REPACKED" \
   --partition_name boot --partition_size "$(stat -c%s "$STOCK_BOOT")" --algorithm NONE
 cp "$REPACKED" "$FINAL_IMG"

@@ -48,13 +48,20 @@ It sparse-clones `clang-r596125` from
 into the volume and verifies the LLVM commit (`de03d430…`, clang 22.0.2).
 Re-running it is a no-op. The volume survives `compose down` (without `-v`).
 
-## Tested behaviour (2026-12-23)
+## Tested behaviour (2026-12-23; end-to-end retest 2026-12-25)
 
 Podman 6.2.1 + podman-compose 1.6.0: image build, `up -d`, `exec bash`,
 toolchain provisioning (pinned commit checked out, version verified),
 configure run against a real kernel checkout, ownership of outputs
 (host UID/GID preserved via keep-id), `down`/`up` persistence without
 re-download — all passed.
+
+End-to-end (2026-12-25): with the official Dec 19 `boot.img` supplied at
+`input/boot.img`, a single `./start.sh` run inside the builder cloned the
+pinned kernel, auto-detected its commit from the image banner, built the
+Standard profile cleanly, and repacked `output/fogos-boot.img` —
+independently verified (kernel section byte-identical to the built
+`Image`, ramdisk byte-identical to stock, size = boot partition).
 
 Docker: not installed on the development host, so the Docker path is
 **untested** — `compose.yaml` intentionally uses only portable Compose
