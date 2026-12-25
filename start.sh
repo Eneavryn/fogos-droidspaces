@@ -15,7 +15,7 @@
 # Defaults fetch the LATEST LineageOS 24.0 fogos kernel source and the latest
 # matching nightly OTA (for the stock ramdisk), then produce:
 #   ./output/fogos-boot.img (host)   Standard-profile kernel, repacked with
-#                      the stock ramdisk, APatch-patched if a SuperKey is given.
+#                      the stock ramdisk. (No root patching is bundled.)
 #
 # Zero required configuration. Everything below is optional:
 #   KERNEL_BRANCH   kernel branch             (default lineage-24.0)
@@ -24,9 +24,6 @@
 #   PROFILE         config profile            (default standard)
 #   OTA_DATE        OTA build date YYYYMMDD   (default: latest nightly found)
 #   OTA_ZIP         local OTA zip path or URL (overrides OTA_DATE probing)
-#   SUPERKEY        APatch SuperKey           (default: prompt if interactive,
-#                                              otherwise skip APatch patching)
-#   KP_VERSION      KernelPatch release       (default 0.14.0, needs kptools)
 #   JOBS            parallel make jobs        (default nproc, via scripts/build.sh)
 #   OUTPUT          final boot.img path       (default ./output/fogos-boot.img)
 #
@@ -42,7 +39,6 @@ OUT="${OUT:-/src/out}"
 CLANG_HOME="${CLANG_HOME:-/opt/clang-r596125}"
 PROFILE="${PROFILE:-standard}"
 CACHE="${CACHE:-$OUT/quickstart}"
-KP_VERSION="${KP_VERSION:-0.14.0}"
 PDG_VERSION="${PDG_VERSION:-2.1.0}"
 OUTPUT="${OUTPUT:-$ROOT/output/fogos-boot.img}"
 FINAL_IMG="${FINAL_IMG:-$OUTPUT}"
@@ -171,39 +167,9 @@ python3 "$MKBOOTIMG_SRC/mkbootimg.py" --header_version 3 \
 python3 "$CACHE/tools/avbtool.py" add_hash_footer --image "$REPACKED" \
   --partition_name boot --partition_size "$(stat -c%s "$STOCK_BOOT")" --algorithm NONE
 cp "$REPACKED" "$FINAL_IMG"
-step "repacked (unpatched) image: $FINAL_IMG"
+step "final image: $FINAL_IMG"
 
-# --- 5. APatch patching (optional, needs a SuperKey) ----------------------
-SUPERKEY="${SUPERKEY:-}"
-if [ -z "$SUPERKEY" ] && [ -t 0 ]; then
-  read -rs -p "[fogos] APatch SuperKey (blank = skip patching): " SUPERKEY || SUPERKEY=""
-  echo
-fi
-if [ -n "$SUPERKEY" ]; then
-  case "$(uname -m)" in
-    x86_64) kp_bin=kptools-linux ;;
-    aarch64|arm64) kp_bin=kptools-android ;;
-    *) echo "ERROR: unsupported host arch $(uname -m) for kptools" >&2; exit 1 ;;
-  esac
-  step "fetching KernelPatch $KP_VERSION and APatch-patching (SuperKey set)"
-  curl -fsSL -o "$CACHE/tools/kptools" "https://github.com/bmax121/KernelPatch/releases/download/$KP_VERSION/$kp_bin"
-  curl -fsSL -o "$CACHE/tools/kpimg" "https://github.com/bmax121/KernelPatch/releases/download/$KP_VERSION/$([ "$(uname -m)" = x86_64 ] && echo kpimg-linux || echo kpimg-android)"
-  chmod +x "$CACHE/tools/kptools"
-  mkdir -p "$CACHE/apatch-work"
-  cp "$REPACKED" "$CACHE/apatch-work/boot.img"
-  ( cd "$CACHE/apatch-work" && "$CACHE/tools/kptools" -p -i boot.img -S "$SUPERKEY" -k "$CACHE/tools/kpimg" -o fogos-boot.img )
-  mkdir -p "$CACHE/apatch-work/verify"
-  cp "$CACHE/apatch-work/fogos-boot.img" "$CACHE/apatch-work/verify/boot.img"
-  ( cd "$CACHE/apatch-work/verify" && "$CACHE/tools/kptools" unpack boot.img >/dev/null && "$CACHE/tools/kptools" -i kernel -l ) | grep -q 'patched=true' \
-    || { echo "ERROR: APatch verification failed (patched=true not found)" >&2; exit 1; }
-  cp "$CACHE/apatch-work/fogos-boot.img" "$FINAL_IMG"
-  step "APatch-patched image ready: $FINAL_IMG"
-else
-  echo "[fogos] WARNING: no SuperKey given — $FINAL_IMG is the repacked kernel WITHOUT root."
-  echo "[fogos] Patch it afterwards with ./apatch-patch.sh output/fogos-boot.img output (or the APatch Manager app)."
-fi
-
-# --- 6. summary ------------------------------------------------------------
+# --- 5. summary ------------------------------------------------------------
 step "kernel commit : $KERNEL_COMMIT_RESOLVED"
 step "profile       : $PROFILE"
 step "final image   : $FINAL_IMG"

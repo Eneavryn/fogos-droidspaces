@@ -10,11 +10,6 @@
   patches here adapt — SYSVIPC padding work by nullptr-t-oss and the
   POSIX_MQUEUE padding work by lateautumn233. Adaptation and SM6375-specific
   context fixes are by the FogOS DroidSpaces contributors.
-- **APatch / KernelPatch** (bmax121): the root solution this project targets
-  for deployment. No APatch code is included in this repository.
-- **KernelSU-Next**: evaluated during development and kept as a separate
-  optional variant under `kernelsu-next/` (integration scripts and config
-  fragment only; upstream code is fetched at build time, not included).
 - **Android Clang toolchain**: fetched at build time from
   android.googlesource.com (see `manifests/upstream-versions.yml`); binaries
   are not redistributed in this repository.

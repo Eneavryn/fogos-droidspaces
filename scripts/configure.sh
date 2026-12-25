@@ -6,8 +6,6 @@
 #   OUT          output directory (default ./build-out/kernel)
 #   CLANG_HOME   toolchain dir containing bin/clang (default /opt/clang-r596125)
 #   PROFILE      core|extended|standard|final (default standard)
-#                The KernelSU-Next alternative lives under kernelsu-next/ and
-#                merges its own fragment on top of the standard profile.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 KERNEL_SRC="${KERNEL_SRC:-$ROOT/kernel-src}"

@@ -1,6 +1,6 @@
 # Decision log
 
-- **Standard is the canonical (default) profile**, paired with APatch root.
+- **Standard is the canonical (default) profile.**
   Extended features plus `CONFIG_FHANDLE=y` and
   `CONFIG_FW_LOADER_COMPRESS=y` are the largest set measured to keep all 60
   stock modules loadable (0 CRC changes). It is compiled and CRC-audited,
@@ -15,17 +15,11 @@
 - **`CONFIG_CFS_BANDWIDTH` stays off.** Kconfig requires
   `!SCHED_WALT`; disabling Qualcomm WALT is not an acceptable trade.
   CPU pinning via cpusets is the supported alternative.
-- **Root solution locked: Standard + APatch is the default.**
-  KernelSU-Next is kept as a separate optional variant under
-  `kernelsu-next/` (own config, scripts, Docker, docs), never combined
-  with APatch in one image. Why not default — the author's honest reasons:
-  (1) this phone has no spoofing/hiding requirement (no app needs root or
-  module mounts hidden), so KernelSU's concealment features buy nothing
-  here; (2) APatch is judged likely to remain long-maintained and is
-  easily supported for this kernel, since KernelPatch patches the boot
-  image instead of being compiled into the source. For the variant's
-  kprobe-over-syscall-table hook decision and manager pairing rules, see
-  `kernelsu-next/README.md`.
+- **Root solution deferred for now.** Builds produce the repacked Standard
+  kernel image only; no root patching is bundled in this repository's build
+  path at this time. An earlier alternative-root variant was evaluated and
+  removed rather than maintained as dead weight. The root decision can be
+  revisited later on its own merits.
 - **`CONFIG_MODVERSIONS` is never disabled** and CRC checks are never
   bypassed to force-load modules.
 - **Upstream is the archive.** We do not mirror LineageOS history; pins in

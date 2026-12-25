@@ -1,9 +1,7 @@
 # Edge cases and build-environment traps
 
 Hard-won details from the builds (2026-12). Kept separate so future builds
-don't rediscover them. KernelSU-Next-specific traps (hook modes, manager
-UAPI pairing, shallow-clone versioning, LKM-on-5.4 issues) live in
-[`kernelsu-next/README.md`](../kernelsu-next/README.md).
+don't rediscover them.
 
 ## General build traps
 

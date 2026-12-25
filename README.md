@@ -30,16 +30,12 @@ customization layer.
 | Final (experimental) | yes | 0/60 compatible | no — needs all-partition flash |
 
 The **Standard** profile (Extended + `CONFIG_FHANDLE=y` +
-`CONFIG_FW_LOADER_COMPRESS=y`) is the default configuration, paired with
-**APatch** root (boot-image patching after repacking; see
-`docs/BUILDING.md`). See `docs/ABI_COMPATIBILITY.md` for the evidence and
-`docs/DECISIONS.md` for why `CGROUP_PIDS` and nftables are excluded.
+`CONFIG_FW_LOADER_COMPRESS=y`) is the default configuration. See
+`docs/ABI_COMPATIBILITY.md` for the evidence and `docs/DECISIONS.md` for
+why `CGROUP_PIDS` and nftables are excluded.
 
-KernelSU-Next remains available as a separate optional variant under
-[`kernelsu-next/`](kernelsu-next/README.md) — own scripts, Docker
-definitions and documentation — but it is **not** the default root
-solution; see that directory for why, including the hook-mode decision
-for this kernel.
+No root-patching solution is bundled at this time (that decision is
+deferred); builds produce the repacked Standard kernel image only.
 
 ## Quick start
 
@@ -47,8 +43,7 @@ There is exactly one build path: the Compose builder container (Docker or
 Podman — dependencies live in the image, nothing is installed on the host).
 One script inside it fetches the latest LineageOS fogos kernel source and
 matching nightly OTA, builds the Standard profile, and produces a flashable
-`./output/fogos-boot.img` (APatch-patched if you provide a SuperKey;
-override the destination with `OUTPUT=...`):
+`./output/fogos-boot.img` (override the destination with `OUTPUT=...`):
 
 ```bash
 git clone https://github.com/Eneavryn/fogos-droidspaces.git && cd fogos-droidspaces
@@ -60,8 +55,8 @@ docker compose down
 
 Podman users: add `-f compose.podman.yaml` to every compose command so files
 created in bind mounts keep your host UID/GID. Overrides (kernel
-commit/branch, OTA date/zip, SuperKey, …) are documented in the script
-header. See `docs/CONTAINER.md` for the environment design.
+commit/branch, OTA date/zip, …) are documented in the script header.
+See `docs/CONTAINER.md` for the environment design.
 
 ## Documentation
 
@@ -71,11 +66,10 @@ header. See `docs/CONTAINER.md` for the environment design.
 - [ABI compatibility](docs/ABI_COMPATIBILITY.md) — methodology and measured results
 - [Decisions](docs/DECISIONS.md) — why features were included or excluded
 - [Maintenance](docs/MAINTENANCE.md) — updating for future LineageOS releases
-- [KernelSU-Next variant](kernelsu-next/README.md) — optional alternative root path (separate build/Docker/docs)
 - [Edge cases](docs/EDGE-CASES.md) — build-environment traps and workarounds
 - [Compatibility summary](reports/compatibility-summary.md) — compact evidence tables
 - [Upstream versions](manifests/upstream-versions.yml) — exact pins
-- [Research snapshots](research/README.md) — upstream DroidSpaces/KernelSU-Next sources as investigated
+- [Research excerpts](research/README.md) — the upstream DroidSpaces material this project depends on
 
 ## Maintenance workflow
 

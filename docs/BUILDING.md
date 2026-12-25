@@ -46,16 +46,6 @@ KERNEL_SRC=/src/kernel OUT=/src/out PROFILE=standard ./scripts/configure.sh
 Profiles: `core` (6 options), `extended`, `standard` (default, recommended),
 and `final` (experimental; breaks stock-module compatibility — see ABI doc).
 
-## KernelSU-Next variant (optional, separate)
-
-The alternative built-in KernelSU-Next root path lives entirely under
-`kernelsu-next/` — its own config fragment, integration/build scripts,
-Docker definitions and documentation ([`kernelsu-next/README.md`](../kernelsu-next/README.md)).
-It is **not** the default: APatch (step 6 below) is. Do not combine both
-root solutions in one image, and re-run the full CRC audit
-(`docs/ABI_COMPATIBILITY.md`) before considering any device use of the
-variant. SUSFS is explicitly out of scope.
-
 ## 4. Build
 
 ```bash
@@ -79,12 +69,12 @@ python3 scripts/audit-stock-modules.py \
 See `docs/ABI_COMPATIBILITY.md` for extraction of stock modules from an OTA
 package (`payload.bin` → `vendor.img` → `/lib/modules`) and interpretation.
 
-## 6. Packaging and APatch (separate stage, not scripted here)
+## 6. Packaging (repack only; root patching not bundled)
 
 Repack the same boot header/ramdisk from a stock boot image of the *same*
-LineageOS build with the new `Image` (mkbootimg, header v3), then patch it
-with APatch (Manager app, or `./apatch-patch.sh <boot.img> <output-dir>` —
-patch *after* repacking, never before). Flash the APatch output to the
-`boot` partition only.
+LineageOS build with the new `Image` (mkbootimg, header v3) — `start.sh`
+does exactly this and writes `output/fogos-boot.img`. No root-patching
+step is included at this time (decision deferred). Flash the `boot`
+partition only.
 Do not flash a kernel whose CRC audit (step 5) reports changed CRCs unless
 you also replace vendor modules with ones rebuilt from the same tree.

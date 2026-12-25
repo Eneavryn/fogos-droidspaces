@@ -13,7 +13,7 @@
    modules against the new build, and `scripts/abi-compare.py` against the
    previous validated build. A standard-profile update must show 0 changed CRCs
    among symbols the stock modules import.
-7. Only then package (stock ramdisk + new Image), APatch-patch last, flash
+7. Only then package (stock ramdisk + new Image) and flash
    `boot` only, and run the DroidSpaces requirements check + container smoke
    tests (userns, NAT/IPv6, Docker-in-Alpine legacy backend, limits, overlay).
 8. Keep the previous candidate's `Image`, `Module.symvers`, and resolved
