@@ -51,7 +51,9 @@ KERNEL_SRC=/src/kernel OUT=/src/out PROFILE=standard ./scripts/configure.sh
 ```
 
 Profiles: `core` (6 options), `extended`, `standard` (default, recommended),
-and `final` (experimental; breaks stock-module compatibility — see ABI doc).
+`standard-pids` (standard + pids/freezer slot-swap — see
+`configs/droidspaces-pids-swap.config`), and `final` (experimental; breaks
+stock-module compatibility — see ABI doc).
 
 ## 4. Build
 

@@ -21,10 +21,14 @@
   CRCs and would have broken all 60 stock modules; the adapted forms change
   **0** (verified against the pre-patch Standard build). `close_range` was
   already present in this tree, so series patches 5–7 are skipped.
-- **`CONFIG_CGROUP_PIDS` excluded.** Measured: enabling it alone changes
-  4,433 export CRCs and breaks all 60 stock modules (via
-  `CGROUP_SUBSYS_COUNT` growth). No padding patch exists. Revisit only with
-  an all-partitions (boot+vendor_boot+vendor_dlkm) deployment.
+- **`CONFIG_CGROUP_PIDS` excluded in Standard; available via slot-swap.**
+  Measured: enabling it alone changes 4,433 export CRCs and breaks all 60
+  stock modules (via `CGROUP_SUBSYS_COUNT` growth). No padding patch
+  exists. The `standard-pids` profile instead trades the freezer slot for
+  pids (same enum index, count unchanged): measured 60/60 stock-module
+  compatible and KP-boot verified, at the cost of the cgroup freezer.
+  Plain PIDS (Final profile) remains excluded; its only route is an
+  all-partitions (boot+vendor_boot+vendor) deployment.
 - **nftables set excluded from Standard.** Measured: 2,717 CRC changes,
   47/60 stock modules broken. Docker/Podman in-container should use the
   iptables-legacy backend on the Standard kernel.
