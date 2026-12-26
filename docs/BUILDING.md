@@ -1,8 +1,10 @@
 # Building
 
 > Fastest path: drop the official `boot.img` in `./input/`, then inside the
-> builder container `./start.sh` automates everything below (pinned validated
-> source, commit read from your `boot.img` → `output/fogos-boot.img`).
+> builder container `./start.sh` automates everything below (frozen pinned
+> source → `output/fogos-boot.img`). The banner commit of a supplied image
+> is only followed with `AUTO_COMMIT=1` — newer kernels need revalidation
+> first (see `docs/DECISIONS.md`).
 > The manual steps that follow document what it does, for when you need control.
 
 ## 1. Obtain the upstream source

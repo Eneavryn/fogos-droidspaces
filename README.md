@@ -42,10 +42,11 @@ deferred); builds produce the repacked Standard kernel image only.
 There is exactly one build path: the Compose builder container (Docker or
 Podman — dependencies live in the image, nothing is installed on the host).
 Drop the official `boot.img` (and, for the stock-module audit, the matching
-ROM zip) into `./input/`, then one script inside it builds that image's
-kernel commit with the Standard profile, audits CRC compatibility against
-the ROM's stock modules, and produces a flashable `./output/fogos-boot.img`
-(override the destination with `OUTPUT=...`):
+ROM zip) into `./input/`, then one script inside it builds the frozen
+validated kernel (Dec 19 pin + systemd backports) with the Standard profile,
+audits CRC compatibility against the ROM's stock modules, and produces a
+flashable `./output/fogos-boot.img` (override the destination with
+`OUTPUT=...`):
 
 ```bash
 git clone https://github.com/Eneavryn/fogos-droidspaces.git && cd fogos-droidspaces

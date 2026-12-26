@@ -1,5 +1,13 @@
 # Decision log
 
+- **Frozen on the Dec 19, 2026 official build pair.** Kernel commit
+  `d3802911…` (from that nightly) is the default build target; the Dec 26
+  kernel (`c95c72…`) was measured to break KernelPatch patching (patched
+  images fail to boot in every mode/version tested, while the pin patches
+  and boots cleanly). Newer kernel commits are treated as unvalidated
+  candidates requiring the full probe → build → CRC-audit → KP boot-test
+  cycle before the pin moves. `start.sh` only follows a supplied
+  `boot.img`'s banner commit when `AUTO_COMMIT=1` is set explicitly.
 - **Standard is the canonical (default) profile.**
   Extended features plus `CONFIG_FHANDLE=y` and
   `CONFIG_FW_LOADER_COMPRESS=y` are the largest set measured to keep all 60

@@ -24,10 +24,13 @@
 #   REFRESH=1       build branch tip instead of the pinned commit
 #   BOOT_IMG        path to the official boot.img to repack with.
 #                   Manual step (the normal path): drop it at
-#                   ./input/boot.img — the script reads the kernel commit
-#                   from its banner (-g<short-sha>) and builds that commit
-#                   (unless KERNEL_COMMIT is set explicitly). No automatic
-#                   fetching of boot images.
+#                   ./input/boot.img — its ramdisk is used for repacking.
+#                   The kernel commit stays at the validated pin unless
+#                   AUTO_COMMIT=1 (next line) or KERNEL_COMMIT is set.
+#   AUTO_COMMIT=1   detect the kernel commit from the supplied boot.img's
+#                   banner (-g<short-sha>) and build that instead of the pin.
+#                   Opt-in only: newer kernels must be revalidated first
+#                   (build + CRC audit + KP boot test), see docs/MAINTENANCE.md.
 #   ROM_ZIP         official ROM zip for the stock-module CRC audit
 #                   (default: first *.zip in ./input/; without one the
 #                   audit is skipped with a warning)
@@ -84,10 +87,10 @@ else
 fi
 [ "$(head -c 8 "$STOCK_BOOT")" = "ANDROID!" ] || { echo "ERROR: not an Android boot image: $STOCK_BOOT" >&2; exit 1; }
 
-# --- 1b. detect kernel commit from the boot.img banner ---------------------
-# Always (unless KERNEL_COMMIT was set explicitly): the supplied image's
-# banner is the source of truth for which commit to build.
-if [ "$KERNEL_COMMIT_EXPLICIT" = 0 ]; then
+# --- 1b. optionally detect kernel commit from the boot.img banner ----------
+# Opt-in (AUTO_COMMIT=1) only: the default is the frozen validated pin, since
+# newer kernel commits must pass build + audit + KP boot tests before use.
+if [ "${AUTO_COMMIT:-}" = 1 ] && [ "$KERNEL_COMMIT_EXPLICIT" = 0 ]; then
   SHORT_SHA="$(python3 - "$STOCK_BOOT" <<'PY'
 import re, struct, sys
 d = open(sys.argv[1], 'rb').read()
