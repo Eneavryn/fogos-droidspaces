@@ -12,6 +12,17 @@
 - Partitions (96 MiB boot / 96 MiB vendor_boot / 24 MiB dtbo): only `boot`
   needs replacing for a CRC-clean kernel; `vendor_boot` ramdisk carries
   7 of the same modules (byte-identical copies) for first-stage/recovery.
+- **Slot quirk (seen 2026-12-27):** after a bad/interrupted boot flash both
+  slots can end up marked `slot-unbootable: yes` with an empty
+  `current-slot`, and the bootloader drops to fastboot with "no bootable
+  A/B slot / Failed to boot linux". Plain `fastboot flash boot <img>` then
+  fails with *"Failed to identify current slot"* — flash an explicit slot
+  instead and activate it (check state with `fastboot getvar
+  slot-unbootable:a` / `:b`):
+  `fastboot set_active a && fastboot flash boot_a <img> && fastboot reboot`
+  (repeat with `b` if needed). A good stock `boot.img` in either slot
+  recovers the device; recovery-as-boot means a corrupt `boot` also takes
+  recovery with it, so fastboot is the only way back.
 - Scheduler: Qualcomm **WALT** (`CONFIG_SCHED_WALT=y`) is load-bearing for
   the platform. `CONFIG_CFS_BANDWIDTH` depends on `!SCHED_WALT`, so CPU
   quota cgroups are unavailable on this kernel; cpuset pinning works.
