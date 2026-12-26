@@ -33,6 +33,9 @@ RUN apt-get update \
       m4 \
       binutils-aarch64-linux-gnu \
       curl \
+      e2fsprogs \
+      erofs-utils \
+      p7zip-full \
  && rm -rf /var/lib/apt/lists/*
 
 # Non-root builder user. UID/GID are overridable at build time to match the host caller;

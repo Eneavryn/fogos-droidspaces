@@ -1,0 +1,143 @@
+From: FogOS DroidSpaces contributors
+Subject: statx: add STATX_MNT_ID and STATX_ATTR_MOUNT_ROOT (5.8 backport, CRC-neutral)
+
+Mainline cherry-picks fa2fcf4f1d (statx mount ID) and 80340fe360
+(mount_root) from the DroidSpaces 5.4 backport series, adapted for
+MODVERSIONS CRC stability on this QGKI kernel: struct kstat and struct
+statx are left completely untouched. vfs_statx() becomes a wrapper
+around a static internal helper that also returns the mount ID (via a
+small accessor in fs/namespace.c), which cp_statx() writes into the
+existing __spare2[0] slot (offset 0x90, where mainline puts
+stx_mnt_id). The only header changes are two new defines in the UAPI
+header. (The plain-field version changed 8,502 export CRCs and broke
+stock-module loading; even a reserve field changed 9.)
+Required by systemd >=260 guests (mount setup aborts without them).
+
+---
+diff --git a/fs/namespace.c b/fs/namespace.c
+index 176bccdf6f30..eddc63a9d93e 100644
+--- a/fs/namespace.c
++++ b/fs/namespace.c
+@@ -34,6 +34,13 @@
+ #include "pnode.h"
+ #include "internal.h"
+ 
++u64 mnt_get_id(struct vfsmount *mnt, struct dentry *dentry,
++		       int *is_mount_root)
++{
++	*is_mount_root = (mnt->mnt_root == dentry);
++	return real_mount(mnt)->mnt_id;
++}
++
+ /* Maximum number of mounts in a mount namespace */
+ unsigned int sysctl_mount_max __read_mostly = 100000;
+ 
+diff --git a/fs/stat.c b/fs/stat.c
+index 298eb77668a7..aa8b24bc00be 100644
+--- a/fs/stat.c
++++ b/fs/stat.c
+@@ -165,11 +165,15 @@ EXPORT_SYMBOL(vfs_statx_fd);
+  *
+  * 0 will be returned on success, and a -ve error code if unsuccessful.
+  */
+-int vfs_statx(int dfd, const char __user *filename, int flags,
+-	      struct kstat *stat, u32 request_mask)
++extern u64 mnt_get_id(struct vfsmount *mnt, struct dentry *dentry,
++			int *is_mount_root);
++
++static int vfs_statx_internal(int dfd, const char __user *filename, int flags,
++				  struct kstat *stat, u32 request_mask, u64 *mnt_id)
+ {
+ 	struct path path;
+ 	int error = -EINVAL;
++	int is_mount_root = 0;
+ 	unsigned int lookup_flags = LOOKUP_FOLLOW | LOOKUP_AUTOMOUNT;
+ 
+ 	if ((flags & ~(AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT |
+@@ -189,6 +193,11 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
+ 		goto out;
+ 
+ 	error = vfs_getattr(&path, stat, request_mask, flags);
++	*mnt_id = mnt_get_id(path.mnt, path.dentry, &is_mount_root);
++	stat->result_mask |= STATX_MNT_ID;
++	if (is_mount_root)
++		stat->attributes |= STATX_ATTR_MOUNT_ROOT;
++	stat->attributes_mask |= STATX_ATTR_MOUNT_ROOT;
+ 	path_put(&path);
+ 	if (retry_estale(error, lookup_flags)) {
+ 		lookup_flags |= LOOKUP_REVAL;
+@@ -197,6 +206,15 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
+ out:
+ 	return error;
+ }
++
++int vfs_statx(int dfd, const char __user *filename, int flags,
++	      struct kstat *stat, u32 request_mask)
++{
++	u64 mnt_id;
++
++	return vfs_statx_internal(dfd, filename, flags, stat, request_mask,
++				  &mnt_id);
++}
+ EXPORT_SYMBOL(vfs_statx);
+ 
+ 
+@@ -523,7 +541,7 @@ SYSCALL_DEFINE4(fstatat64, int, dfd, const char __user *, filename,
+ #endif /* __ARCH_WANT_STAT64 || __ARCH_WANT_COMPAT_STAT64 */
+ 
+ static noinline_for_stack int
+-cp_statx(const struct kstat *stat, struct statx __user *buffer)
++cp_statx(const struct kstat *stat, u64 mnt_id, struct statx __user *buffer)
+ {
+ 	struct statx tmp;
+ 
+@@ -552,6 +570,7 @@ cp_statx(const struct kstat *stat, struct statx __user *buffer)
+ 	tmp.stx_rdev_minor = MINOR(stat->rdev);
+ 	tmp.stx_dev_major = MAJOR(stat->dev);
+ 	tmp.stx_dev_minor = MINOR(stat->dev);
++	tmp.__spare2[0] = mnt_id;
+ 
+ 	return copy_to_user(buffer, &tmp, sizeof(tmp)) ? -EFAULT : 0;
+ }
+@@ -573,6 +592,7 @@ SYSCALL_DEFINE5(statx,
+ 		struct statx __user *, buffer)
+ {
+ 	struct kstat stat;
++	u64 mnt_id = 0;
+ 	int error;
+ 
+ 	if (mask & STATX__RESERVED)
+@@ -580,11 +600,11 @@ SYSCALL_DEFINE5(statx,
+ 	if ((flags & AT_STATX_SYNC_TYPE) == AT_STATX_SYNC_TYPE)
+ 		return -EINVAL;
+ 
+-	error = vfs_statx(dfd, filename, flags, &stat, mask);
++	error = vfs_statx_internal(dfd, filename, flags, &stat, mask, &mnt_id);
+ 	if (error)
+ 		return error;
+ 
+-	return cp_statx(&stat, buffer);
++	return cp_statx(&stat, mnt_id, buffer);
+ }
+ 
+ #ifdef CONFIG_COMPAT
+diff --git a/include/uapi/linux/stat.h b/include/uapi/linux/stat.h
+index ad80a5c885d5..c59e0ae20491 100644
+--- a/include/uapi/linux/stat.h
++++ b/include/uapi/linux/stat.h
+@@ -149,6 +149,8 @@ struct statx {
+ #define STATX_BASIC_STATS	0x000007ffU	/* The stuff in the normal stat struct */
+ #define STATX_BTIME		0x00000800U	/* Want/got stx_btime */
+ #define STATX_ALL		0x00000fffU	/* All currently supported flags */
++#define STATX_MNT_ID		0x00001000U	/* Got stx_mnt_id */
++
+ #define STATX__RESERVED		0x80000000U	/* Reserved for future struct statx expansion */
+ 
+ /*
+@@ -170,5 +172,6 @@ struct statx {
+ #define STATX_ATTR_AUTOMOUNT		0x00001000 /* Dir: Automount trigger */
+ #define STATX_ATTR_VERITY		0x00100000 /* [I] Verity protected file */
+ 
++#define STATX_ATTR_MOUNT_ROOT		0x00002000 /* Root of a mount */
+ 
+ #endif /* _UAPI_LINUX_STAT_H */

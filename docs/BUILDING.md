@@ -73,6 +73,9 @@ python3 scripts/audit-stock-modules.py \
 
 See `docs/ABI_COMPATIBILITY.md` for extraction of stock modules from an OTA
 package (`payload.bin` → `vendor.img` → `/lib/modules`) and interpretation.
+`start.sh` runs this audit automatically when the matching ROM zip is
+present in `./input/` (and fails the run if it reports any incompatible
+module).
 
 ## 6. Packaging (repack only; root patching not bundled)
 

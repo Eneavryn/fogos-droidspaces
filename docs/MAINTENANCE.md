@@ -4,6 +4,13 @@
    and record its exact commit (update `manifests/upstream-versions.yml`).
 2. Check patch applicability: `scripts/apply-patches.sh` against the new tree.
    The kABI patch contexts are in `sched.h`/`user.h`; re-adapt if reserves moved.
+   Also run upstream's probe (`tools/probe-kernel.sh` from
+   Droidspaces/droidspaces-backports) against the new tree: systemd ≥260
+   guests need `STATX_MNT_ID`, `STATX_ATTR_MOUNT_ROOT`,
+   `utimensat AT_EMPTY_PATH` and `faccessat2` — provided by
+   `patches/0003`–`0005` in CRC-neutral form, so verify those still apply
+   and the probe still passes (a plain mainline backport of the statx
+   fields changed 8,502 CRCs; do not "simplify" them).
 3. Apply fragments in the established order (core → extended → standard)
    via `scripts/configure.sh`; resolve any new Kconfig dependency changes.
 4. Build in the Compose builder (`docs/CONTAINER.md`).
@@ -20,5 +27,7 @@
    `.config` until the new one is boot-tested.
 
 Known platform limits to re-check each cycle: WALT keeps `CFS_BANDWIDTH`
-unavailable; idmapped mounts need kernel 5.12+; systemd ≥260 may need
-DroidSpaces' backports on 5.4 kernels.
+unavailable; idmapped mounts need kernel 5.12+; systemd ≥260 guests work
+via the CRC-neutral statx/faccessat2 backports in `patches/` (probe-gated,
+see step 2), with `memory_recursiveprot`/`MS_NOSYMFOLLOW` deliberately
+unpatched (upstream fallbacks cover them in containers).

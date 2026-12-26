@@ -5,6 +5,14 @@
   `CONFIG_FW_LOADER_COMPRESS=y` are the largest set measured to keep all 60
   stock modules loadable (0 CRC changes). It is compiled and CRC-audited,
   but not yet boot-tested on device.
+- **Systemd 260+ guest support via CRC-neutral backports.** `patches/0003`–`0005`
+  backport the 5.8 VFS additions systemd 260 made mandatory (statx mount-id/
+  mount-root, `utimensat` AT_EMPTY_PATH, `faccessat2`) from the DroidSpaces
+  5.4 series, adapted to leave `struct kstat`, `struct statx` and
+  `syscalls.h` untouched — the plain mainline forms changed 8,502 export
+  CRCs and would have broken all 60 stock modules; the adapted forms change
+  **0** (verified against the pre-patch Standard build). `close_range` was
+  already present in this tree, so series patches 5–7 are skipped.
 - **`CONFIG_CGROUP_PIDS` excluded.** Measured: enabling it alone changes
   4,433 export CRCs and breaks all 60 stock modules (via
   `CGROUP_SUBSYS_COUNT` growth). No padding patch exists. Revisit only with

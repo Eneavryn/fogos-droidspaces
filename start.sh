@@ -28,6 +28,9 @@
 #                   from its banner (-g<short-sha>) and builds that commit
 #                   (unless KERNEL_COMMIT is set explicitly). No automatic
 #                   fetching of boot images.
+#   ROM_ZIP         official ROM zip for the stock-module CRC audit
+#                   (default: first *.zip in ./input/; without one the
+#                   audit is skipped with a warning)
 #   PROFILE         config profile            (default standard)
 #   JOBS            parallel make jobs        (default nproc, via scripts/build.sh)
 #   OUTPUT          final boot.img path       (default ./output/fogos-boot.img)
@@ -45,6 +48,7 @@ OUT="${OUT:-/src/out}"
 CLANG_HOME="${CLANG_HOME:-/opt/clang-r596125}"
 PROFILE="${PROFILE:-standard}"
 CACHE="${CACHE:-$OUT/quickstart}"
+PDG_VERSION="${PDG_VERSION:-2.1.0}"
 OUTPUT="${OUTPUT:-$ROOT/output/fogos-boot.img}"
 FINAL_IMG="${FINAL_IMG:-$OUTPUT}"
 mkdir -p "$CACHE" "$(dirname "$FINAL_IMG")"
@@ -177,7 +181,83 @@ python3 "$CACHE/tools/avbtool.py" add_hash_footer --image "$REPACKED" \
 cp "$REPACKED" "$FINAL_IMG"
 step "final image: $FINAL_IMG"
 
-# --- 5. summary ------------------------------------------------------------
+# --- 5. stock-module CRC audit (when the ROM zip is supplied) --------------
+ROM_ZIP_FILE=""
+if [ -n "${ROM_ZIP:-}" ]; then
+  [ -f "$ROM_ZIP" ] || { echo "ERROR: ROM_ZIP not found: $ROM_ZIP" >&2; exit 1; }
+  ROM_ZIP_FILE="$ROM_ZIP"
+else
+  for cand in "$ROOT"/input/*.zip; do [ -f "$cand" ] && ROM_ZIP_FILE="$cand" && break; done
+fi
+if [ -n "$ROM_ZIP_FILE" ]; then
+  step "auditing stock modules from $(basename "$ROM_ZIP_FILE")"
+  case "$(basename "$ROM_ZIP_FILE")" in
+    lineage-24.0-20261219-nightly-fogos-signed.zip)
+      EXPECTED_ZIP_SHA256="60998f3c82ebd507d75e0e608d28296478232a7f3a8f9e0ae52a2dcda0590305" ;;
+    lineage-24.0-20261226-nightly-fogos-signed.zip)
+      EXPECTED_ZIP_SHA256="0603bf152b653109f4cf3ee5e2037e1b119f3678c6392e5eca3c7f7ac2959d40" ;;
+    *) EXPECTED_ZIP_SHA256="" ;;
+  esac
+  if [ -n "$EXPECTED_ZIP_SHA256" ]; then
+    ACTUAL_ZIP_SHA256="$(sha256sum "$ROM_ZIP_FILE" | awk '{print $1}')"
+    [ "$ACTUAL_ZIP_SHA256" = "$EXPECTED_ZIP_SHA256" ] || { echo "ERROR: ROM zip sha256 mismatch (got $ACTUAL_ZIP_SHA256, want $EXPECTED_ZIP_SHA256)" >&2; exit 1; }
+    step "ROM zip verified (sha256 $EXPECTED_ZIP_SHA256)"
+  fi
+  AUDIT_DIR="$CACHE/audit"
+  mkdir -p "$AUDIT_DIR"
+  if [ ! -f "$AUDIT_DIR/payload.bin" ]; then
+    python3 - "$ROM_ZIP_FILE" "$AUDIT_DIR" <<'PY'
+import sys, zipfile
+zipfile.ZipFile(sys.argv[1]).extract('payload.bin', sys.argv[2])
+PY
+  fi
+  PDG="$CACHE/tools/payload-dumper-go"
+  if [ ! -x "$PDG" ]; then
+    case "$(uname -m)" in
+      x86_64) pdg_arch=amd64 ;;
+      aarch64|arm64) pdg_arch=arm64 ;;
+      *) echo "ERROR: unsupported host arch $(uname -m) for payload-dumper-go" >&2; exit 1 ;;
+    esac
+    curl -fSL -o "$CACHE/tools/pdg.tar.gz" "https://github.com/ssut/payload-dumper-go/releases/download/$PDG_VERSION/payload-dumper-go_${PDG_VERSION}_linux_${pdg_arch}.tar.gz"
+    tar xzf "$CACHE/tools/pdg.tar.gz" -C "$CACHE/tools" payload-dumper-go
+    chmod +x "$PDG"
+  fi
+  if [ ! -f "$AUDIT_DIR/vendor.img" ]; then
+    "$PDG" -p vendor -o "$AUDIT_DIR" "$AUDIT_DIR/payload.bin"
+  fi
+  VENDOR_IMG="$AUDIT_DIR/vendor.img"
+  test -f "$VENDOR_IMG" || { echo "ERROR: vendor.img not extracted from payload" >&2; exit 1; }
+  FS_DIR="$AUDIT_DIR/vendor-fs"
+  mkdir -p "$FS_DIR"
+  FIRST_KO="$(find "$FS_DIR" -name '*.ko' 2>/dev/null | head -1)"
+  if [ -z "$FIRST_KO" ]; then
+    step "extracting vendor modules"
+    extracted=0
+    if command -v debugfs >/dev/null && debugfs -R "stats" "$VENDOR_IMG" >/dev/null 2>&1; then
+      debugfs -R "rdump /lib/modules $FS_DIR" "$VENDOR_IMG" >/dev/null 2>&1 && extracted=1 || true
+    fi
+    if [ "$extracted" = 0 ] && command -v fsck.erofs >/dev/null; then
+      fsck.erofs --extract="$FS_DIR" "$VENDOR_IMG" >/dev/null 2>&1 && extracted=1 || true
+    fi
+    if [ "$extracted" = 0 ] && command -v 7z >/dev/null; then
+      7z x -o"$FS_DIR" "$VENDOR_IMG" >/dev/null 2>&1 && extracted=1 || true
+    fi
+    FIRST_KO="$(find "$FS_DIR" -name '*.ko' 2>/dev/null | head -1)"
+    [ -n "$FIRST_KO" ] || { echo "ERROR: could not extract vendor modules (tried debugfs, fsck.erofs, 7z)" >&2; exit 1; }
+  fi
+  MODS_DIR="$(dirname "$FIRST_KO")"
+  step "auditing $(find "$MODS_DIR" -maxdepth 1 -name '*.ko' | wc -l) stock modules against the built kernel"
+  OBJCOPY_PATH="$CLANG_HOME/bin/llvm-objcopy"
+  [ -x "$OBJCOPY_PATH" ] || OBJCOPY_PATH="$(command -v llvm-objcopy || true)"
+  python3 "$ROOT/scripts/audit-stock-modules.py" --modules-dir "$MODS_DIR" \
+    --symvers "$OUT/Module.symvers" --llvm-objcopy "$OBJCOPY_PATH" || {
+    echo "ERROR: stock-module audit FAILED — do not flash $FINAL_IMG" >&2; exit 1; }
+  step "stock-module audit passed (all modules compatible)"
+else
+  echo "[fogos] WARNING: no ROM zip in input/ — skipping stock-module audit (image is unaudited)" >&2
+fi
+
+# --- 6. summary ------------------------------------------------------------
 step "kernel commit : $KERNEL_COMMIT_RESOLVED"
 step "profile       : $PROFILE"
 step "final image   : $FINAL_IMG"
